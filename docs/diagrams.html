@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Diagram export</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 24px; background: #fff; color: #222; }
+  #status { padding: 8px 12px; background: #f1efe8; border-radius: 6px; margin-bottom: 16px; white-space: pre-line; }
+  .diagram { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 24px; overflow: auto; }
+</style>
+</head>
+<body>
+<div id="status">Rendering…</div>
+<div id="out"></div>
+<script type="module">
+// Renders the Mermaid blocks in architecture.md and saves PNG (2x) + SVG copies through tools/export_diagrams.py.
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+
+const NAMES = ["architecture", "uml-class-diagram"];
+const status = document.getElementById("status");
+const log = msg => { status.textContent += "\n" + msg; };
+
+mermaid.initialize({
+  startOnLoad: false,
+  theme: "base",
+  htmlLabels: false,                      // plain SVG text, so the exported files render anywhere
+  flowchart: { htmlLabels: false, curve: "basis", nodeSpacing: 30, rankSpacing: 45 },
+  fontFamily: "Arial, Helvetica, sans-serif",
+  themeVariables: {
+    fontFamily: "Arial, Helvetica, sans-serif",
+    fontSize: "14px",
+    primaryColor: "#F1EFE8",
+    primaryBorderColor: "#5F5E5A",
+    primaryTextColor: "#2C2C2A",
+    lineColor: "#73726c",
+    clusterBkg: "#FAFAF7",
+    clusterBorder: "#B4B2A9",
+  },
+});
+
+async function rasterize(svgEl, scale) {
+  const vb = svgEl.viewBox.baseVal;
+  const clone = svgEl.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", vb.width);
+  clone.setAttribute("height", vb.height);
+  clone.removeAttribute("style");
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(vb.width * scale);
+  canvas.height = Math.ceil(vb.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const png = await new Promise(r => canvas.toBlob(r, "image/png"));
+  return { xml, png, w: canvas.width, h: canvas.height };
+}
+
+async function save(name, body, type) {
+  const r = await fetch("/save/" + name, { method: "POST", headers: { "Content-Type": type }, body });
+  if (!r.ok) throw new Error(name + ": " + r.status + " " + (await r.text()));
+}
+
+try {
+  const md = await (await fetch("architecture.md", { cache: "no-store" })).text();
+  const blocks = [...md.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)].map(m => m[1]);
+  if (blocks.length < NAMES.length) throw new Error("expected " + NAMES.length + " mermaid blocks, found " + blocks.length);
+  for (let i = 0; i < NAMES.length; i++) {
+    const { svg } = await mermaid.render("d" + i, blocks[i]);
+    const box = document.createElement("div");
+    box.className = "diagram";
+    box.innerHTML = svg;
+    document.getElementById("out").appendChild(box);
+    const el = box.querySelector("svg");
+    const { xml, png, w, h } = await rasterize(el, 2);
+    await save(NAMES[i] + ".svg", '<?xml version="1.0" encoding="UTF-8"?>\n' + xml, "image/svg+xml");
+    await save(NAMES[i] + ".png", png, "image/png");
+    log("saved " + NAMES[i] + ".png (" + w + "×" + h + ") and .svg");
+  }
+  log("done");
+  window.__exportDone = true;
+} catch (e) {
+  log("ERROR: " + e.message);
+  window.__exportError = e.message;
+}
+</script>
+</body>
+</html>

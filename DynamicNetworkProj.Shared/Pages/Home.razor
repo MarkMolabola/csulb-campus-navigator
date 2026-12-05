@@ -1,0 +1,388 @@
+﻿@page "/"
+@using DynamicNetworkProj.Shared.Graph
+@using DynamicNetworkProj.Shared.Services
+@using DynamicNetworkProj.Shared.ViewModels
+@inject NavigatorViewModel VM
+@inject IFormFactor FormFactor
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Campus Navigator · CSULB</PageTitle>
+
+<div class="nav-layout">
+    <!-- ============================== CONTROL PANEL ============================== -->
+    <section class="panel" aria-label="Route controls">
+        <h1 class="visually-hidden">Campus Navigator</h1>
+
+        <div class="win">
+            <div class="win-title">Where to?</div>
+            <label class="field-label" for="from">From</label>
+            <div class="pick-row">
+                <span class="pin pin-start">A</span>
+                <select id="from" class="pick" value="@VM.StartId" @onchange="e => VM.StartId = e.Value?.ToString()">
+                    <option value="">Choose a start…</option>
+                    @foreach (var grp in VM.PlaceGroups)
+                    {
+                        <optgroup label="@NavigatorViewModel.TypeLabel(grp.Key)">
+                            @foreach (var n in grp)
+                            {
+                                <option value="@n.Id">@n.Name (@n.Id)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </div>
+
+            <div class="swap-row">
+                <button class="pbtn small" title="Swap start and destination" @onclick="VM.Swap" disabled="@(!VM.CanSwap)">⇅ Swap</button>
+            </div>
+
+            <label class="field-label" for="to">To</label>
+            <div class="pick-row">
+                <span class="pin pin-end">B</span>
+                <select id="to" class="pick" value="@VM.EndId" @onchange="e => VM.EndId = e.Value?.ToString()">
+                    <option value="">Choose a destination…</option>
+                    @foreach (var grp in VM.PlaceGroups)
+                    {
+                        <optgroup label="@NavigatorViewModel.TypeLabel(grp.Key)">
+                            @foreach (var n in grp)
+                            {
+                                <option value="@n.Id">@n.Name (@n.Id)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </div>
+
+            <div class="algo" role="radiogroup" aria-label="Algorithm">
+                <button class="seg @(VM.Algorithm == RouteAlgorithm.Dijkstra ? "on" : "")" role="radio" aria-checked="@(VM.Algorithm == RouteAlgorithm.Dijkstra)"
+                        @onclick="() => VM.Algorithm = RouteAlgorithm.Dijkstra">Shortest walk <small>Dijkstra</small></button>
+                <button class="seg @(VM.Algorithm == RouteAlgorithm.Bfs ? "on" : "")" role="radio" aria-checked="@(VM.Algorithm == RouteAlgorithm.Bfs)"
+                        @onclick="() => VM.Algorithm = RouteAlgorithm.Bfs">Fewest stops <small>BFS</small></button>
+            </div>
+            <p class="hint">Tap a place on the map to set A, then B. Tap any walkway to close or reopen that stretch. Drag to pan, scroll or pinch to zoom.</p>
+        </div>
+
+        @if (VM.HasQuery && VM.Route is { } route)
+        {
+            <div class="win result @(route.Found ? "" : "no-route")" aria-live="polite">
+                @if (VM.StartId == VM.EndId)
+                {
+                    <p class="big">You're already there.</p>
+                }
+                else if (route.Found)
+                {
+                    <div class="stats">
+                        <div><span class="num">@NavigatorViewModel.FormatDistance(route.Distance)</span><span class="lbl">walk</span></div>
+                        <div><span class="num">@VM.FormatTime(route.Distance)</span><span class="lbl">time</span></div>
+                        <div><span class="num">@VM.TurnsOrSegments</span><span class="lbl">@VM.TurnsOrSegmentsLabel</span></div>
+                    </div>
+                    @if (VM.DetourMeters is double extra)
+                    {
+                        @if (extra > 0.5)
+                        {
+                            <p class="detour">⚠ Detour <strong>+@NavigatorViewModel.FormatDistance(extra)</strong> (+@VM.FormatTime(extra)) vs. the normal route (@NavigatorViewModel.FormatDistance(VM.Baseline!.Distance)) because of closed paths.</p>
+                        }
+                        else
+                        {
+                            <p class="ok">✓ Closures don't affect this route.</p>
+                        }
+                    }
+                    <details class="steps" open="@(VM.Steps.Count <= 8)">
+                        <summary>Turn-by-turn directions</summary>
+                        <ol>
+                            <li>Leave <strong>@VM.Start!.Name</strong></li>
+                            @foreach (var st in VM.Steps)
+                            {
+                                <li>Head <strong>@st.Heading</strong> @NavigatorViewModel.FormatDistance(st.Meters)@if (st.Landmark is not null && st.Landmark.Id != VM.EndId)
+                                    {<span> toward <strong>@st.Landmark.Name</strong></span>}</li>
+                            }
+                            <li>Arrive at <strong>@VM.End!.Name</strong> 🏁</li>
+                        </ol>
+                    </details>
+                }
+                else
+                {
+                    <p class="big">No route!</p>
+                    <p>Closed paths have cut <strong>@VM.End!.Name</strong> off from <strong>@VM.Start!.Name</strong>. The campus is split into @VM.PlaceParts disconnected parts. Reopen a path to reconnect it.</p>
+                }
+                <p class="explored">@VM.AlgorithmName explored @route.Explored.Count of @VM.Graph.Nodes.Count nodes (places + sidewalk junctions).</p>
+            </div>
+        }
+
+        <div class="win">
+            <div class="win-title">
+                <span>Closures</span>
+                <span class="chip @(VM.ClosedCount > 0 ? "chip-red" : "")">@VM.ClosedCount closed</span>
+            </div>
+            <div class="btn-grid">
+                <button class="pbtn danger" @onclick="() => VM.CloseLongestOnRoute()" disabled="@(!VM.CanCloseOnRoute)">Close a path on my route</button>
+                <button class="pbtn danger" @onclick="() => VM.CloseRandom(6)">Random closures ×6</button>
+                <button class="pbtn" @onclick="VM.ReopenAll" disabled="@(!VM.CanReopen)">Reopen all</button>
+            </div>
+            @if (VM.CanReopen)
+            {
+                <ul class="closed-list">
+                    @foreach (var e in VM.ClosedEdges)
+                    {
+                        <li>
+                            <span>🚧 @VM.EdgeLabel(e) <small>(@NavigatorViewModel.FormatDistance(e.Length))</small></span>
+                            <button class="linkbtn" @onclick="() => VM.ToggleEdge(e)">reopen</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="win">
+            <div class="win-title"><span>Network</span></div>
+            <div class="net-stats">
+                <div><strong>@VM.PlaceCount</strong> places</div>
+                <div><strong>@VM.JunctionCount</strong> junctions</div>
+                <div><strong>@VM.OpenSegmentCount</strong> open segments</div>
+                <div><strong>@VM.PlaceParts</strong> part@(VM.PlaceParts == 1 ? "" : "s")</div>
+                <div><strong>@VM.CriticalBridges.Count</strong> critical bridge@(VM.CriticalBridges.Count == 1 ? "" : "s")</div>
+            </div>
+            <label class="check">
+                <input type="checkbox" @bind="VM.ShowExplored" />
+                <span>Show nodes explored by the search</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" @bind="VM.ShowBridges" />
+                <span>Highlight critical bridges (closing one cuts places off)</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" @bind="VM.ShowLabels" />
+                <span>Show building codes when zoomed in</span>
+            </label>
+            <div class="legend">
+                @foreach (var t in NavigatorViewModel.TypeOrder)
+                {
+                    <span><i class="@(t == "parking" ? "sq" : "ball")" style="--c:@TypeColor(t)"></i>@NavigatorViewModel.TypeLabel(t)</span>
+                }
+                <span><i class="line route"></i>Route</span>
+                <span><i class="line band"></i>Walkway</span>
+                <span><i class="line closed"></i>Closed</span>
+                @if (VM.ShowBridges)
+                {
+                    <span><i class="line bridge"></i>Bridge</span>
+                }
+            </div>
+        </div>
+
+        <p class="footer-note">Running on @FormFactor.GetPlatform() (@FormFactor.GetFormFactor()).<br />Walkways &amp; buildings © OpenStreetMap contributors · Official map © CSULB.</p>
+    </section>
+
+    <!-- ================================ MAP ================================ -->
+    <section class="map-wrap" aria-label="Campus map">
+        <svg @ref="svgRef" class="map @(VM.ShowLabels ? "labels-on" : "")" data-layer="@VM.Layer"
+             viewBox="@viewBox" preserveAspectRatio="xMidYMid meet" role="img" aria-label="CSULB campus network map">
+            <defs>
+                @foreach (var t in NavigatorViewModel.TypeOrder)
+                {
+                    <radialGradient id="@($"ball-{t}")" cx="35%" cy="30%" r="75%">
+                        <stop offset="0" stop-color="#ffffff" />
+                        <stop offset="0.28" stop-color="@TypeColor(t)" />
+                        <stop offset="1" stop-color="@Shade(TypeColor(t))" />
+                    </radialGradient>
+                }
+                <radialGradient id="ball-start" cx="35%" cy="30%" r="75%">
+                    <stop offset="0" stop-color="#ffffff" /><stop offset="0.3" stop-color="#3ccf5a" /><stop offset="1" stop-color="#14632a" />
+                </radialGradient>
+                <radialGradient id="ball-end" cx="35%" cy="30%" r="75%">
+                    <stop offset="0" stop-color="#ffffff" /><stop offset="0.3" stop-color="#ff4a3a" /><stop offset="1" stop-color="#7d130b" />
+                </radialGradient>
+            </defs>
+
+            <CampusBackdrop Map="VM.Map" />
+
+            <!-- edges: every walkway between two places, drawn along the real sidewalks -->
+            <g class="edges">
+                @foreach (var e in VM.Graph.Edges)
+                {
+                    var onRoute = VM.RouteEdges.Contains(e.Key);
+                    var isBridge = VM.ShowBridges && VM.CriticalBridges.Contains(e.Key);
+                    var cls = (e.Closed ? "band closed" : onRoute ? "band on-route" : isBridge ? "band bridge" : "band") + " k-" + e.Kind;
+                    var pts = edgePoints[e.Key];
+                    <g class="edge-group" @key="e.Key" @onclick="() => VM.ToggleEdge(e)">
+                        <title>@VM.EdgeLabel(e) · @NavigatorViewModel.FormatDistance(e.Length)@(e.Closed ? " · CLOSED (tap to reopen)" : " · tap to close")</title>
+                        <polyline points="@pts" class="@cls" />
+                        <polyline points="@pts" class="edge-hit" />
+                    </g>
+                }
+            </g>
+
+            <!-- current route on top -->
+            @if (VM.Route is { Found: true } r && r.Path.Count > 1)
+            {
+                <polyline points="@routePoints" class="route-casing" />
+                <polyline points="@routePoints" class="route-line" />
+                <polyline points="@routePoints" class="route-glint" />
+            }
+
+            @if (VM.ShowExplored)
+            {
+                <g class="explored-dots">
+                    @foreach (var id in VM.ExploredNodes)
+                    {
+                        var n = VM.Graph.Node(id);
+                        if (n.IsJunction)
+                        {
+                            <circle cx="@F(n.X)" cy="@F(n.Y)" r="2.6" />
+                        }
+                    }
+                </g>
+            }
+
+            <!-- closure signs -->
+            @foreach (var e in VM.ClosedEdges)
+            {
+                var mid = e.Midpoint();
+                <g transform="translate(@F(mid.X) @F(mid.Y))" class="closed-sign">
+                    <g class="mk">
+                        <rect x="-7" y="-7" width="14" height="14" rx="2" />
+                        <path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" />
+                    </g>
+                </g>
+            }
+
+            <!-- places -->
+            @foreach (var n in VM.PlacesInDrawOrder)
+            {
+                var isStart = n.Id == VM.StartId;
+                var isEnd = n.Id == VM.EndId;
+                var onPath = VM.RouteNodes.Contains(n.Id);
+                var explored = VM.ShowExplored && VM.ExploredNodes.Contains(n.Id);
+                <g transform="translate(@F(n.X) @F(n.Y))" class="node @(onPath ? "on-path" : "") @(isStart || isEnd ? "pinned" : "")" @key="n.Id" @onclick="() => VM.SelectPlace(n.Id)">
+                    <title>@n.Name (@n.Id) · @NavigatorViewModel.TypeLabel(n.Type)</title>
+                    <g class="mk">
+                        <circle r="13" class="node-hit" />
+                        @if (explored)
+                        {
+                            <circle r="11" class="explored-ring" />
+                        }
+                        @if (isStart || isEnd)
+                        {
+                            <circle r="10.5" fill="@(isStart ? "url(#ball-start)" : "url(#ball-end)")" class="pin-ball" />
+                            <g><text y="4.2" class="pin-text">@(isStart ? "A" : "B")</text></g>
+                            <g><text y="-16" class="label label-strong">@n.Name</text></g>
+                        }
+                        else if (n.Type == "parking")
+                        {
+                            <rect x="-5.5" y="-5.5" width="11" height="11" class="lot-outer" />
+                            <rect x="-3.5" y="-3.5" width="7" height="7" class="lot-inner" />
+                            <g><text y="-9" class="label">@n.Id</text></g>
+                        }
+                        else
+                        {
+                            <circle r="@(onPath ? 7.5 : 6.5)" fill="@($"url(#ball-{n.Type})")" class="ball" />
+                            <rect x="-3" y="-3.6" width="2.2" height="2.2" class="glint" />
+                            <g><text y="-10.5" class="label">@n.Id</text></g>
+                        }
+                    </g>
+                </g>
+            }
+        </svg>
+
+        <!-- map overlays -->
+        <div class="map-ui top-left">
+            <div class="seg-mini" role="radiogroup" aria-label="Map layer">
+                <button class="@(VM.Layer == "retro" ? "on" : "")" @onclick='() => VM.Layer = "retro"'>Retro map</button>
+                <button class="@(VM.Layer == "official" ? "on" : "")" @onclick='() => VM.Layer = "official"'>Official map</button>
+            </div>
+        </div>
+        <div class="map-ui top-right">
+            <button class="zbtn" title="Zoom in" @onclick="() => Zoom(1.6)">+</button>
+            <button class="zbtn" title="Zoom out" @onclick="() => Zoom(1 / 1.6)">−</button>
+            <button class="zbtn" title="Show whole campus" @onclick="FitAll">⤢</button>
+        </div>
+        <div class="map-ui bottom-left compass" aria-hidden="true">▲<br />N</div>
+        <div class="map-ui bottom-right attribution">© OpenStreetMap contributors · © CSULB</div>
+    </section>
+</div>
+
+@code {
+    // The View: draws the ViewModel and forwards clicks to it. Only drawing concerns live here
+    // (SVG point strings, colours, pan/zoom through mapview.js).
+
+    private Dictionary<string, string> edgePoints = new();
+    private string viewBox = "0 0 1 1";
+
+    private ElementReference svgRef;
+    private IJSObjectReference? mapJs;
+    private (MapPoint Min, MapPoint Max)? pendingFrame;
+
+    protected override void OnInitialized()
+    {
+        var map = VM.Map;
+        viewBox = $"{F(map.MinX)} {F(map.MinY)} {F(map.Width)} {F(map.Height)}";
+        edgePoints = VM.Graph.Edges.ToDictionary(e => e.Key, e => Points(e.Geometry));
+        VM.PropertyChanged += OnViewModelChanged;
+        VM.FrameRouteRequested += OnFrameRouteRequested;
+    }
+
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void OnFrameRouteRequested(MapPoint min, MapPoint max) => pendingFrame = (min, max);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            mapJs = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DynamicNetworkProj.Shared/mapview.js");
+            await mapJs.InvokeVoidAsync("init", svgRef, VM.Map.MinX, VM.Map.MinY, VM.Map.Width, VM.Map.Height);
+        }
+        if (pendingFrame is { } f && mapJs is not null)
+        {
+            pendingFrame = null;
+            await mapJs.InvokeVoidAsync("fitBounds", svgRef, f.Min.X, f.Min.Y, f.Max.X, f.Max.Y, 90);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        VM.PropertyChanged -= OnViewModelChanged;
+        VM.FrameRouteRequested -= OnFrameRouteRequested;
+        if (mapJs is not null)
+        {
+            try { await mapJs.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+    }
+
+    private async Task Zoom(double factor)
+    {
+        if (mapJs is not null) await mapJs.InvokeVoidAsync("zoomBy", svgRef, factor);
+    }
+
+    private async Task FitAll()
+    {
+        if (mapJs is not null) await mapJs.InvokeVoidAsync("fitAll", svgRef);
+    }
+
+    // ------------------------------------------------------------ drawing helpers
+
+    private string routePoints => Points(VM.RouteLine);
+
+    private static string Points(IReadOnlyList<MapPoint> pts) => string.Join(" ", pts.Select(p => $"{F(p.X)},{F(p.Y)}"));
+
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string TypeColor(string t) => t switch
+    {
+        "academic" => "#e8412c",
+        "services" => "#f28c1e",
+        "food" => "#f7cf1d",
+        "landmark" => "#19b9cf",
+        "housing" => "#a05cd6",
+        "athletics" => "#ff5fa8",
+        "parking" => "#3d7fe6",
+        _ => "#888888",
+    };
+
+    /// <summary>Darker version of a #rrggbb colour for the shaded side of a marker ball.</summary>
+    private static string Shade(string hex)
+    {
+        int r = Convert.ToInt32(hex[1..3], 16), g = Convert.ToInt32(hex[3..5], 16), b = Convert.ToInt32(hex[5..7], 16);
+        return $"#{(int)(r * 0.45):x2}{(int)(g * 0.45):x2}{(int)(b * 0.45):x2}";
+    }
+}

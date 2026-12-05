@@ -1,0 +1,78 @@
+.app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--cn-bg);
+}
+
+.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    background: #111;
+    color: #fff;
+    border-bottom: 3px solid var(--cn-gold);
+    height: 56px;
+    box-sizing: border-box;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--cn-pixel);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.brand-mark svg {
+    display: block;
+    fill: var(--cn-gold);
+    stroke: var(--cn-gold);
+}
+
+.brand-text small {
+    color: var(--cn-gold);
+    font-weight: 600;
+    margin-left: 0.25rem;
+}
+
+.course {
+    font-family: var(--cn-pixel);
+    font-size: 0.66rem;
+    color: #bbb;
+}
+
+.app-main {
+    flex: 1;
+    min-height: 0;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
+
+@media (max-width: 560px) {
+    .course { display: none; }
+}

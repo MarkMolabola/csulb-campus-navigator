@@ -1,0 +1,39 @@
+/* Retro region-map palette. Widths are in metres (map units). */
+
+.sea-a { fill: #4f93e3; }
+.sea-b { fill: #6aa9ef; }
+
+/* show one layer at a time (data-layer is set on the parent <svg>) */
+.map[data-layer="official"] .retro { display: none; }
+.map[data-layer="retro"] .official { display: none; }
+
+.coast-shadow { fill: #2f69b3; }
+.land { fill: #a5e35a; }
+
+/* terrain bands: wide strokes clipped to the inside of the coastline */
+.band-1, .band-2, .band-3 { fill: none; stroke-linejoin: round; }
+.band-1 { stroke: #8fd84f; stroke-width: 130; }
+.band-2 { stroke: #6fc443; stroke-width: 70; }
+.band-3 { stroke: #4fa83a; stroke-width: 26; }
+
+.grass { fill: #b9ee6b; }
+.wood { fill: #3f9a36; }
+.pitch { fill: #c8f27c; stroke: #f4ffd8; stroke-width: 1.5; }
+.track { fill: #e3a86a; stroke: #b8763c; stroke-width: 1; }
+.lot-a { fill: #d8d6a3; }
+.lot-b { fill: #c7c48e; }
+.parking { stroke: #a8a46c; stroke-width: 1.2; }
+.water { fill: #4f93e3; stroke: #2f69b3; stroke-width: 1; }
+
+.road { fill: none; stroke: #e9e4b8; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.service { fill: none; stroke: #ece7c0; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.footway { fill: none; stroke: #f7fbd9; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+
+/* buildings drawn as raised "plateaus" with a hard drop shadow, like hills on a game map */
+.bldg-shadow { fill: #2c6b28; opacity: 0.55; }
+.bldg { fill: #5daa45; stroke: #2e6f2a; stroke-width: 1.2; stroke-linejoin: round; }
+.roof { fill: #7cc256; stroke: #2e6f2a; stroke-width: 0.8; opacity: 0.8; }
+
+.coast { fill: none; stroke: #235a1f; stroke-width: 3.5; stroke-linejoin: round; }
+
+.official-dim { fill: #10203a; opacity: 0.45; }

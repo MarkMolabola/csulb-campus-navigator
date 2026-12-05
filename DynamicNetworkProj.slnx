@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DynamicNetworkProj.Shared/DynamicNetworkProj.Shared.csproj" />
+  <Project Path="DynamicNetworkProj.Tests/DynamicNetworkProj.Tests.csproj" />
+  <Project Path="DynamicNetworkProj.Web/DynamicNetworkProj.Web.csproj" />
+  <Project Path="DynamicNetworkProj/DynamicNetworkProj.csproj" />
+</Solution>

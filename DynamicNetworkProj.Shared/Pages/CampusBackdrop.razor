@@ -1,0 +1,71 @@
+@using DynamicNetworkProj.Shared.Graph
+@*
+    The static background of the map. Two layers are always rendered and the parent <svg data-layer="...">
+    decides (via CSS) which one is visible, so switching layers never re-renders this heavy markup.
+      .retro    : real OpenStreetMap geometry (buildings, lawns, lots, sidewalks) drawn as a retro region map
+      .official : the official CSULB campus map, warped to line up with real coordinates
+*@
+
+<defs>
+    <!-- "sea" around campus: horizontal scan lines -->
+    <pattern id="cn-sea" width="8" height="6" patternUnits="userSpaceOnUse">
+        <rect width="8" height="6" class="sea-a" />
+        <rect y="3.6" width="8" height="1.6" class="sea-b" />
+    </pattern>
+    <pattern id="cn-lot" width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" class="lot-a" />
+        <rect width="6" height="1.2" class="lot-b" />
+    </pattern>
+    <clipPath id="cn-campus">
+        <path d="@Map.Layer("boundary")" />
+    </clipPath>
+</defs>
+
+<rect x="@F(Map.MinX - 3000)" y="@F(Map.MinY - 3000)" width="@F(Map.Width + 6000)" height="@F(Map.Height + 6000)" fill="url(#cn-sea)" class="sea" />
+
+<g class="retro">
+    <path d="@Map.Layer("boundary")" class="coast-shadow" transform="translate(7 7)" />
+    <path d="@Map.Layer("boundary")" class="land" />
+    <g clip-path="url(#cn-campus)">
+        <!-- terrain bands just inside the coast, darker towards the edge -->
+        <path d="@Map.Layer("boundary")" class="band-1" />
+        <path d="@Map.Layer("boundary")" class="band-2" />
+        <path d="@Map.Layer("boundary")" class="band-3" />
+
+        <path d="@Map.Layer("grass")" class="grass" />
+        <path d="@Map.Layer("wood")" class="wood" />
+        <path d="@Map.Layer("pitch")" class="pitch" />
+        <path d="@Map.Layer("track")" class="track" />
+        <path d="@Map.Layer("parking")" class="parking" fill="url(#cn-lot)" />
+        <path d="@Map.Layer("water")" class="water" />
+
+        <path d="@Map.Layer("roads")" class="road" />
+        <path d="@Map.Layer("service")" class="service" />
+        <path d="@Map.Layer("footways")" class="footway" />
+
+        <path d="@Map.Layer("buildings")" class="bldg-shadow" transform="translate(2.4 2.4)" />
+        <path d="@Map.Layer("buildings")" class="bldg" />
+        <path d="@Map.Layer("roofs")" class="roof" />
+    </g>
+    <path d="@Map.Layer("boundary")" class="coast" />
+</g>
+
+<g class="official">
+    <image href="@Map.OfficialHref" x="@F(Map.OfficialX)" y="@F(Map.OfficialY)"
+           width="@F(Map.OfficialWidth)" height="@F(Map.OfficialHeight)" preserveAspectRatio="none" />
+    <!-- dim everything outside campus so the graph stands out -->
+    <path class="official-dim" fill-rule="evenodd" d="@DimPath" />
+</g>
+
+@code {
+    [Parameter, EditorRequired] public CampusMap Map { get; set; } = default!;
+
+    // Static content: render once, never diff again.
+    protected override bool ShouldRender() => false;
+
+    // a huge rectangle with the campus outline cut out of it (even-odd fill)
+    private string DimPath =>
+        $"M{F(Map.MinX - 3000)},{F(Map.MinY - 3000)}h{F(Map.Width + 6000)}v{F(Map.Height + 6000)}h{F(-(Map.Width + 6000))}Z" + Map.Layer("boundary");
+
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
