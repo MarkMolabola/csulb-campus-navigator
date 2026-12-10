@@ -61,7 +61,7 @@ stay invisible in the UI; you still only pick and see places.
 ## Features
 
 * Choose start (A) and destination (B) from the dropdowns, or tap places on the map.
-* **Shortest walk (Dijkstra)** / **Fewest stops (BFS)** toggle.
+* **Shortest walk (Dijkstra)** / **Fewest segments (BFS)** toggle. Distance, time, turns and segments are shown for both, so they can be compared.
 * Distance, walking time (80 m/min) and turn-by-turn directions; the map flies to the route.
 * **Tap any walkway to close or reopen that stretch.** Closed stretches get red dashed lines and ✕ signs.
 * **Close a path on my route** closes the longest segment of the current route; **Random closures ×6** simulates several sites at once.
@@ -154,7 +154,7 @@ pick a target and press F5.
 dotnet test DynamicNetworkProj.Tests
 ```
 
-The 32 automated tests cover:
+The 34 automated tests cover:
 
 * **Hand-checkable small graphs:** Dijkstra and BFS choose different routes, closing an edge forces a detour,
   reopening restores the route, closing a bridge disconnects the graph, start = end, bridge detection before and
@@ -175,7 +175,7 @@ The 32 automated tests cover:
 |---|---|---|
 | 1 | University Library → Walter Pyramid, Dijkstra | ≈1.36 km, ≈17 min, route up the west side of campus |
 | 2 | Same, press **Close a path on my route** 3× | ✕ signs appear; new route drawn; small detour (parallel walkways exist) |
-| 3 | Same pair, switch to **Fewest stops (BFS)** | Fewer segments but an equal or longer distance |
+| 3 | Horn Center → Engineering and Computer Science, then switch to **Fewest segments (BFS)** | Fewer segments but a longer walk |
 | 4 | Tick **Highlight critical bridges**, route to a place behind an orange segment, tap that segment | "No route!", campus split into 2 parts |
 | 5 | **Random closures ×6** a few times, then **Reopen all** | Route adapts or reports no route; reopening restores the normal route |
 | 6 | Switch **Retro map** ↔ **Official map**, zoom in | The graph lines up with the official building labels |

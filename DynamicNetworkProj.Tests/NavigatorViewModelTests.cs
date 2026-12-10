@@ -154,7 +154,36 @@ public class NavigatorViewModelTests
 
         Assert.True(bfs.Hops <= dijkstra.Hops);
         Assert.True(dijkstra.Distance <= bfs.Distance + 1e-6);
-        Assert.Equal("segments", vm.TurnsOrSegmentsLabel);
+    }
+
+    [Fact]
+    public void Turns_and_segments_are_reported_for_both_algorithms()
+    {
+        var vm = NewViewModel();
+        Assert.Equal(0, vm.TurnCount);
+        Assert.Equal(0, vm.SegmentCount);
+
+        vm.StartId = "HC";
+        vm.EndId = "ECS";
+        foreach (var algorithm in new[] { RouteAlgorithm.Dijkstra, RouteAlgorithm.Bfs })
+        {
+            vm.Algorithm = algorithm;
+            Assert.Equal(vm.Route!.Hops, vm.SegmentCount);
+            Assert.Equal(vm.Steps.Count - 1, vm.TurnCount);
+        }
+    }
+
+    [Fact]
+    public void Horn_Center_to_ECS_shows_the_algorithms_trading_distance_for_segments()
+    {
+        var vm = NewViewModel();
+        vm.StartId = "HC";
+        vm.EndId = "ECS";
+        var (walk, segments) = (vm.Route!.Distance, vm.SegmentCount);
+        vm.Algorithm = RouteAlgorithm.Bfs;
+
+        Assert.True(vm.SegmentCount < segments);
+        Assert.True(vm.Route!.Distance > walk);
     }
 
     [Fact]

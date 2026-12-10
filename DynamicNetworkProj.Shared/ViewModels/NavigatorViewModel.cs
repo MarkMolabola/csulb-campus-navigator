@@ -104,9 +104,10 @@ public sealed class NavigatorViewModel : ViewModelBase
     public double? DetourMeters =>
         RouteFound && Baseline is { Found: true } && Graph.ClosedCount > 0 ? Route!.Distance - Baseline.Distance : null;
 
-    /// <summary>Number of turns in the directions (Dijkstra) or segments walked (BFS).</summary>
-    public int TurnsOrSegments => _algorithm == RouteAlgorithm.Bfs ? Route?.Hops ?? 0 : Math.Max(0, Steps.Count - 1);
-    public string TurnsOrSegmentsLabel => _algorithm == RouteAlgorithm.Bfs ? "segments" : "turns";
+    /// <summary>Changes of direction along the route (what a walker notices).</summary>
+    public int TurnCount => Math.Max(0, Steps.Count - 1);
+    /// <summary>Edges on the route (what BFS minimises). Shown for both algorithms so they can be compared.</summary>
+    public int SegmentCount => Route?.Hops ?? 0;
 
     public bool CanSwap => _startId is not null || _endId is not null;
     public bool CanCloseOnRoute => RouteFound && Route!.Hops > 0;

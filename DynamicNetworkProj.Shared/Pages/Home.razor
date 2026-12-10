@@ -58,7 +58,7 @@
                 <button class="seg @(VM.Algorithm == RouteAlgorithm.Dijkstra ? "on" : "")" role="radio" aria-checked="@(VM.Algorithm == RouteAlgorithm.Dijkstra)"
                         @onclick="() => VM.Algorithm = RouteAlgorithm.Dijkstra">Shortest walk <small>Dijkstra</small></button>
                 <button class="seg @(VM.Algorithm == RouteAlgorithm.Bfs ? "on" : "")" role="radio" aria-checked="@(VM.Algorithm == RouteAlgorithm.Bfs)"
-                        @onclick="() => VM.Algorithm = RouteAlgorithm.Bfs">Fewest stops <small>BFS</small></button>
+                        @onclick="() => VM.Algorithm = RouteAlgorithm.Bfs">Fewest segments <small>BFS</small></button>
             </div>
             <p class="hint">Tap a place on the map to set A, then B. Tap any walkway to close or reopen that stretch. Drag to pan, scroll or pinch to zoom.</p>
         </div>
@@ -75,7 +75,8 @@
                     <div class="stats">
                         <div><span class="num">@NavigatorViewModel.FormatDistance(route.Distance)</span><span class="lbl">walk</span></div>
                         <div><span class="num">@VM.FormatTime(route.Distance)</span><span class="lbl">time</span></div>
-                        <div><span class="num">@VM.TurnsOrSegments</span><span class="lbl">@VM.TurnsOrSegmentsLabel</span></div>
+                        <div><span class="num">@VM.TurnCount</span><span class="lbl">turns</span></div>
+                        <div><span class="num">@VM.SegmentCount</span><span class="lbl">segments</span></div>
                     </div>
                     @if (VM.DetourMeters is double extra)
                     {

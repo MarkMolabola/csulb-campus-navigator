@@ -73,7 +73,7 @@ flowchart TB
         PDF[("Official map PDF")]
         PY["build_campus_data.py"]
     end
-    TESTS["DynamicNetworkProj.Tests<br/>xUnit, 32 tests"]
+    TESTS["DynamicNetworkProj.Tests<br/>xUnit, 34 tests"]
 
     Hosts -- "open the same UI" --> View
     View -- "binds to, sends commands ⬇<br/>PropertyChanged ⬆" --> VMs
